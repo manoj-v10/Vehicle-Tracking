@@ -8,7 +8,6 @@ import { resolve } from 'node:path'
 import type { Database } from './db'
 import { allowed, ApiError, iso, transition } from './domain'
 import {
-  verify,
   hash,
   validPassword,
   digest,
@@ -124,7 +123,8 @@ export function createApp(db: Database, changed: () => void = () => {}) {
       "SELECT * FROM users WHERE username=$1 AND username<>'demo.simulator'",
       [name],
     )
-    deny(!(await verify(pass, row?.password_hash)) || !row, 'loginDenied', 401)
+    // Password check disabled: any password signs in an existing user.
+    deny(!row, 'loginDenied', 401)
     attempts.delete(ip)
     const token = randomBytes(32).toString('hex')
     sessions.set(digest(token), { id: row.id, until: t + 8 * 3600000 })
