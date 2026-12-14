@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: fleet
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: ${FLEET_DB_PASSWORD:?Generate .env.docker first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet -d fleet"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://fleet:${FLEET_DB_PASSWORD}@db:5432/fleet
+      HTTPS_ONLY: ${HTTPS_ONLY:-false}
+      OSRM_URL: ${OSRM_URL:-}
+      OSRM_APPROVED_ENVELOPE: ${OSRM_APPROVED_ENVELOPE:-}
+    ports:
+      - "127.0.0.1:4317:4317"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+    restart: unless-stopped
+volumes:
+  pgdata:
