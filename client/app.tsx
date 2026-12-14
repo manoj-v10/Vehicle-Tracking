@@ -489,14 +489,22 @@ function App() {
     L(v.language)
     E('')
   }
-  useEffect(() => {
+  // Login page removed for now: sign in as admin automatically.
+  const enter = () =>
     api('auth/me')
-      .then(login)
       .catch((e) => {
-        if (e.message !== 'signedOut') E(e.message)
+        if (e.message !== 'signedOut') throw e
+        return api('auth/login', { username: 'admin', password: 'auto' })
       })
+      .then(login)
+      .catch((e) => E(e.message))
       .finally(() => A(true))
-    const ended = () => U(null)
+  useEffect(() => {
+    enter()
+    const ended = () => {
+      U(null)
+      enter()
+    }
     window.addEventListener('session-ended', ended)
     return () => window.removeEventListener('session-ended', ended)
   }, [])
@@ -518,12 +526,16 @@ function App() {
   return (
     <Context.Provider value={langContext(lang)}>
       <Notice code={error} />
-      {ready ? (
-        u ? (
-          <Console key={u.id} u={u} change={change} logout={() => U(null)} />
-        ) : (
-          <Login login={login} change={change} />
-        )
+      {ready && u ? (
+        <Console
+          key={u.id}
+          u={u}
+          change={change}
+          logout={() => {
+            U(null)
+            enter()
+          }}
+        />
       ) : (
         <p className="empty">{langContext(lang).t('loading')}</p>
       )}
