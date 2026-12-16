@@ -4,9 +4,9 @@ import 'leaflet/dist/leaflet.css'
 import { places, corridors, line, type Pair } from '../shared/geo'
 import { useT, useData, api, type R } from './ui'
 const colours: Record<string, string> = {
-  moving: '#2f7d3b',
-  stopped: '#c27c0e',
-  offline: '#7a828c',
+  moving: '#087d71',
+  stopped: '#d48b1c',
+  offline: '#697b82',
 }
 const coast: Pair[] = [
   [15.6, 80.23],
@@ -100,7 +100,14 @@ export function FleetMap({
           break
         }
       }
-      if (!placed) el.style.visibility = 'hidden'
+      if (!placed) {
+        if (el.classList.contains('active')) {
+          // The selected vehicle's label always shows (right of the dot).
+          el.style.marginLeft = gap + 'px'
+          el.style.marginTop = -h / 2 + 'px'
+          kept.push(el.getBoundingClientRect())
+        } else el.style.visibility = 'hidden'
+      }
     }
   }
   const { lang, t } = useT()
@@ -148,7 +155,7 @@ export function FleetMap({
     }
     L.polygon(coast, {
       stroke: false,
-      fillColor: '#d3dee4',
+      fillColor: '#c6dfe6',
       fillOpacity: 1,
       interactive: false,
     }).addTo(b)
@@ -158,7 +165,7 @@ export function FleetMap({
           [8, x],
           [15, x],
         ],
-        { color: '#cfcabd', weight: 0.6, opacity: 0.6, interactive: false },
+        { color: '#afc3b9', weight: 0.6, opacity: 0.5, interactive: false },
       ).addTo(b)
     for (let y = 8; y <= 15; y += 0.5)
       L.polyline(
@@ -166,15 +173,15 @@ export function FleetMap({
           [y, 75],
           [y, 82],
         ],
-        { color: '#cfcabd', weight: 0.6, opacity: 0.6, interactive: false },
+        { color: '#afc3b9', weight: 0.6, opacity: 0.5, interactive: false },
       ).addTo(b)
     for (const [a, z] of corridors) {
       const p = line(a, z)
-      L.polyline(p, { color: '#c4bfb2', weight: 5, interactive: false }).addTo(
+      L.polyline(p, { color: '#c5c8b3', weight: 5, interactive: false }).addTo(
         b,
       )
       L.polyline(p, {
-        color: '#ffffff',
+        color: '#fff8dd',
         weight: 2.7,
         interactive: false,
       }).addTo(b)
@@ -184,7 +191,7 @@ export function FleetMap({
       node.textContent = t(k)
       L.circleMarker(p, {
         radius: 2.5,
-        color: '#4b5560',
+        color: '#6b776a',
         weight: 1,
         fillOpacity: 1,
         interactive: false,
@@ -206,7 +213,7 @@ export function FleetMap({
     tags.current = []
     if (plan.length)
       L.polyline(plan, {
-        color: '#8a6d3b',
+        color: '#957741',
         weight: 2.6,
         dashArray: '6 6',
         interactive: false,
@@ -219,7 +226,7 @@ export function FleetMap({
       }).addTo(g)
     if (trail.length)
       L.polyline(trail, {
-        color: '#24527a',
+        color: '#00685e',
         weight: 4,
         interactive: false,
       }).addTo(g)
@@ -230,7 +237,7 @@ export function FleetMap({
       const active = v.id === selected
       const marker = L.circleMarker([v.lat, v.lon], {
         radius: active ? 8 : 5.5,
-        color: active ? '#1b2a38' : '#fff',
+        color: active ? '#133c41' : '#fff',
         weight: active ? 3 : 1.8,
         fillColor: colours[v.status],
         fillOpacity: 1,

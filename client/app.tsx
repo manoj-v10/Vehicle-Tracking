@@ -55,7 +55,7 @@ function Brand() {
   return (
     <div className="brand">
       <span className="brand-mark">
-        <Icon name="brand" size={18} />
+        <Icon name="brand" size={29} />
       </span>
       <div>
         <b>{t('app')}</b>
