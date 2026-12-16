@@ -76,6 +76,7 @@ export const strings: Record<string, [string, string]> = {
   list: ['List', 'பட்டியல்'],
   refresh: ['Refresh', 'புதுப்பி'],
   fit: ['Fit vehicles', 'வாகனங்களை ஒருங்கே காட்டு'],
+  unitIds: ['Show unit IDs', 'அலகு எண்களைக் காட்டு'],
   zoomIn: ['Zoom in', 'பெரிதாக்கு'],
   zoomOut: ['Zoom out', 'சிறிதாக்கு'],
   planned: ['Demo plan', 'மாதிரி வழித்தடம்'],

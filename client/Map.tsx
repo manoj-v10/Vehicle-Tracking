@@ -1,12 +1,12 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { places, corridors, line, type Pair } from '../shared/geo'
 import { useT, useData, api, type R } from './ui'
 const colours: Record<string, string> = {
-  moving: '#087d71',
-  stopped: '#d48b1c',
-  offline: '#697b82',
+  moving: '#2f7d3b',
+  stopped: '#c27c0e',
+  offline: '#7a828c',
 }
 const coast: Pair[] = [
   [15.6, 80.23],
@@ -59,6 +59,50 @@ export function FleetMap({
     pick = useRef(onPick),
     initial = useRef(false)
   pick.current = onPick
+  const [ids, setIds] = useState(true)
+  const tags = useRef<HTMLElement[]>([])
+  // Hide unit ID labels that would overlap one already shown
+  // (the selected vehicle is placed first, so it always shows).
+  const declutter = () => {
+    // City names count as taken space too.
+    const kept: DOMRect[] = Array.from(
+      div.current?.querySelectorAll<HTMLElement>('.leaflet-tooltip.place') ||
+        [],
+    ).map((el) => el.getBoundingClientRect())
+    const clash = (r: DOMRect) =>
+      kept.some(
+        (k) =>
+          r.left < k.right + 2 &&
+          r.right > k.left - 2 &&
+          r.top < k.bottom + 1 &&
+          r.bottom > k.top - 1,
+      )
+    for (const el of tags.current) {
+      el.style.visibility = 'visible'
+      const gap = el.classList.contains('active') ? 11 : 8,
+        w = el.offsetWidth,
+        h = el.offsetHeight
+      // Try right, left, above, below the dot; hide if all are taken.
+      const spots = [
+        [gap, -h / 2],
+        [-w - gap, -h / 2],
+        [-w / 2, -h - gap + 2],
+        [-w / 2, gap - 2],
+      ]
+      let placed = false
+      for (const [x, y] of spots) {
+        el.style.marginLeft = x + 'px'
+        el.style.marginTop = y + 'px'
+        const r = el.getBoundingClientRect()
+        if (!clash(r)) {
+          kept.push(r)
+          placed = true
+          break
+        }
+      }
+      if (!placed) el.style.visibility = 'hidden'
+    }
+  }
   const { lang, t } = useT()
   const cfg = useData(() => api('map/config'), [])
   const tiles = cfg.value?.tiles
@@ -83,6 +127,7 @@ export function FleetMap({
       zoomSnap: 0.25,
     }).setView([11.6, 78.7], 7)
     map.current = m
+    m.on('zoomend', declutter)
     base.current = L.layerGroup().addTo(m)
     layers.current = L.layerGroup().addTo(m)
     const resize = new ResizeObserver(() => m.invalidateSize())
@@ -103,7 +148,7 @@ export function FleetMap({
     }
     L.polygon(coast, {
       stroke: false,
-      fillColor: '#c6dfe6',
+      fillColor: '#d3dee4',
       fillOpacity: 1,
       interactive: false,
     }).addTo(b)
@@ -113,7 +158,7 @@ export function FleetMap({
           [8, x],
           [15, x],
         ],
-        { color: '#afc3b9', weight: 0.6, opacity: 0.5, interactive: false },
+        { color: '#cfcabd', weight: 0.6, opacity: 0.6, interactive: false },
       ).addTo(b)
     for (let y = 8; y <= 15; y += 0.5)
       L.polyline(
@@ -121,15 +166,15 @@ export function FleetMap({
           [y, 75],
           [y, 82],
         ],
-        { color: '#afc3b9', weight: 0.6, opacity: 0.5, interactive: false },
+        { color: '#cfcabd', weight: 0.6, opacity: 0.6, interactive: false },
       ).addTo(b)
     for (const [a, z] of corridors) {
       const p = line(a, z)
-      L.polyline(p, { color: '#c5c8b3', weight: 5, interactive: false }).addTo(
+      L.polyline(p, { color: '#c4bfb2', weight: 5, interactive: false }).addTo(
         b,
       )
       L.polyline(p, {
-        color: '#fff8dd',
+        color: '#ffffff',
         weight: 2.7,
         interactive: false,
       }).addTo(b)
@@ -139,7 +184,7 @@ export function FleetMap({
       node.textContent = t(k)
       L.circleMarker(p, {
         radius: 2.5,
-        color: '#6b776a',
+        color: '#4b5560',
         weight: 1,
         fillOpacity: 1,
         interactive: false,
@@ -158,9 +203,10 @@ export function FleetMap({
       g = layers.current
     if (!g || !m) return
     g.clearLayers()
+    tags.current = []
     if (plan.length)
       L.polyline(plan, {
-        color: '#957741',
+        color: '#8a6d3b',
         weight: 2.6,
         dashArray: '6 6',
         interactive: false,
@@ -173,7 +219,7 @@ export function FleetMap({
       }).addTo(g)
     if (trail.length)
       L.polyline(trail, {
-        color: '#00685e',
+        color: '#24527a',
         weight: 4,
         interactive: false,
       }).addTo(g)
@@ -184,7 +230,7 @@ export function FleetMap({
       const active = v.id === selected
       const marker = L.circleMarker([v.lat, v.lon], {
         radius: active ? 8 : 5.5,
-        color: active ? '#133c41' : '#fff',
+        color: active ? '#1b2a38' : '#fff',
         weight: active ? 3 : 1.8,
         fillColor: colours[v.status],
         fillOpacity: 1,
@@ -194,12 +240,36 @@ export function FleetMap({
       marker
         .bindTooltip(label, { direction: 'top' })
         .on('click', () => pick.current(v.id))
+      if (ids) {
+        // Always-visible unit ID label, edge coloured by status.
+        const tag = document.createElement('span')
+        tag.textContent = v.unit
+        L.marker([v.lat, v.lon], {
+          icon: L.divIcon({
+            className:
+              'unit-tag ' + v.status + (active ? ' active' : ''),
+            html: tag,
+            iconSize: null as unknown as L.PointExpression,
+            iconAnchor: active ? [-11, 8] : [-8, 8],
+          }),
+          title: v.unit + ' · ' + t(v.status),
+          zIndexOffset: active ? 1000 : 0,
+        })
+          .addTo(g)
+          .on('click', () => pick.current(v.id))
+        const el = m2el(g)
+        if (el) {
+          if (active) tags.current.unshift(el)
+          else tags.current.push(el)
+        }
+      }
     }
     if (!initial.current && vehicles.length) {
       fit()
       initial.current = true
     }
-  }, [vehicles, selected, trail, plan, road, lang])
+    declutter()
+  }, [vehicles, selected, trail, plan, road, lang, ids])
   useEffect(() => {
     if (focus) {
       const v = vehicles.find((v) => v.id === selected)
@@ -227,8 +297,17 @@ export function FleetMap({
           >
             −
           </button>
-          <button aria-label={t('fit')} onClick={fit}>
+          <button aria-label={t('fit')} title={t('fit')} onClick={fit}>
             ⊡
+          </button>
+          <button
+            className="ids"
+            aria-label={t('unitIds')}
+            title={t('unitIds')}
+            aria-pressed={ids}
+            onClick={() => setIds((x) => !x)}
+          >
+            ID
           </button>
         </div>
         <span className="map-caption">
@@ -246,6 +325,11 @@ export function FleetMap({
       </div>
     </section>
   )
+}
+// Element of the label marker just added to the group.
+function m2el(g: L.LayerGroup) {
+  const all = g.getLayers()
+  return (all[all.length - 1] as L.Marker).getElement() || null
 }
 function StatusKey({ color, label }: { color: string; label: string }) {
   return (
