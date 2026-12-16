@@ -133,12 +133,20 @@ export function createApp(db: Database, changed: () => void = () => {}) {
       .json(await userInfo(db, row.id))
   })
   app.use(namespace, async (req, res, next) => {
-    const s = session(req.headers.cookie)
-    if (!s) {
-      res.status(401).json({ error: 'signedOut' })
-      return
+    // Login removed for now: a request without a session acts as admin.
+    // (Serverless hosts like Vercel don't keep in-memory sessions.)
+    let id = session(req.headers.cookie)?.id
+    if (!id) {
+      const [admin] = await db.rows(
+        "SELECT id FROM users WHERE username='admin'",
+      )
+      if (!admin) {
+        res.status(401).json({ error: 'signedOut' })
+        return
+      }
+      id = admin.id as string
     }
-    res.locals.user = await userInfo(db, s.id)
+    res.locals.user = await userInfo(db, id)
     next()
   })
   app.get('/api/map/config', (_req, res) =>

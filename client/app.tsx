@@ -489,24 +489,14 @@ function App() {
     L(v.language)
     E('')
   }
-  // Login page removed for now: sign in as admin automatically.
+  // Login page removed for now: the server treats every visitor as admin.
   const enter = () =>
     api('auth/me')
-      .catch((e) => {
-        if (e.message !== 'signedOut') throw e
-        return api('auth/login', { username: 'admin', password: 'auto' })
-      })
       .then(login)
       .catch((e) => E(e.message))
       .finally(() => A(true))
   useEffect(() => {
     enter()
-    const ended = () => {
-      U(null)
-      enter()
-    }
-    window.addEventListener('session-ended', ended)
-    return () => window.removeEventListener('session-ended', ended)
   }, [])
   useEffect(() => {
     document.documentElement.lang = lang
